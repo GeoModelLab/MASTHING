@@ -21,7 +21,7 @@ namespace runner
         /// <param name="file">
         /// Absolute or relative path of the parameter CSV. The file is expected
         /// to have a single header row and comma-separated columns in the
-        /// order: species, class, name, minimum, maximum, value, calibration.
+        /// order: species, class, name, minimum, maximum, value, calibration, sensitivity.
         /// </param>
         /// <param name="species">
         /// Species tag (e.g. "beech") used as the top-level key of the
@@ -52,7 +52,7 @@ namespace runner
             //stream the file one row at a time.
             while (!sr.EndOfStream)
             {
-                //split the current row on commas: [0]=species, [1]=class, [2]=name, [3]=min, [4]=max, [5]=value, [6]=calibration.
+                //split the current row on commas: [0]=species, [1]=class, [2]=name, [3]=min, [4]=max, [5]=value, [6]=calibration, [7]=sensitivity.
                 string[] line = sr.ReadLine().Split(',');
 
                 // Insert placeholder and then replace with fully-populated record.
@@ -65,6 +65,8 @@ namespace runner
                 parameter.maximum = float.Parse(line[4]);
                 //calibration flag: non-empty string marks this parameter as part of the Simplex search.
                 parameter.calibration = line[6];
+                //sensitivity flag: non-empty string includes this parameter in the Morris sensitivity analysis.
+                parameter.sensitivity = line[7];
                 //functional group tag (parGrowth, parReproduction, ...): used by the optimizer to reassign values at runtime.
                 parameter.classParam = line[1];
                 //overwrite the placeholder with the populated record.

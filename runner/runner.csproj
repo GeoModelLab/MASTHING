@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -11,47 +11,22 @@
     <PackageReference Include="MathNet.Numerics" Version="6.0.0-beta1" />
   </ItemGroup>
 
+  <!-- the optimizer is built from source (no precompiled DLL), so changes to optimizer/ are always used -->
   <ItemGroup>
     <ProjectReference Include="..\optimizer\optimizerSimplex.csproj" />
     <ProjectReference Include="..\source\source.csproj" />
   </ItemGroup>
 
+  <!-- input files and configuration files copied next to the executable -->
   <ItemGroup>
-    <Reference Include="optimizerSimplex">
-      <HintPath>DLLs\optimizerSimplex.dll</HintPath>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="files\parametersData\SWELLparameters.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    <None Update="files/**/*.csv">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="files\parametersData\MASTHINGparameters.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    <None Update="configs/**/*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Update="files\referenceData\beechPixels.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\referenceData\pixelsCalibration.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\referenceData\referenceSeeds.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\referenceData\referencePhenology.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\referenceData\punti_fag_biome.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\referenceData\UK_beech_pixels.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="files\weatherData\52.17012_0.170257.csv">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="MASTHINGconfig.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    <None Update="MasThingConfig.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 

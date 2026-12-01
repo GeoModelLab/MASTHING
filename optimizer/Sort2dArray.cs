@@ -4,7 +4,6 @@
 // MVID: C09F5E40-717B-4222-BD1C-E669AFEA58A1
 // Assembly location: C:\Users\simoneugomaria.brega\Documents\gitProjects\swell\SWELL\runner\DLLs\Sort2DArray.dll
 
-using Microsoft.VisualBasic;
 using System;
 using System.Diagnostics;
 
@@ -82,8 +81,8 @@ namespace UNIMI.optimizer
     public static void Sort2d(ref double[,] arr, int colToSort, bool descending)
     {
       int firstEl = 0;
-      int lastEl = Information.UBound((Array) arr);
-      int ncols = checked (Information.UBound((Array) arr, 2) + 1);
+      int lastEl = arr.GetUpperBound(0);
+      int ncols = checked (arr.GetUpperBound(1) + 1);
       Sort2dArray.Sort2d(ref arr, firstEl, lastEl, ncols, colToSort, descending);
     }
   }

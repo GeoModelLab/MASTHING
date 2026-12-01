@@ -117,3 +117,10 @@ secrets.json
 optimizerResults/
 calibrationResults/
 *.log
+
+# Analysis outputs (runner outputs are written under runner/bin/, already ignored)
+analysis/figures/
+analysis/tables/
+analysis/extract/
+analysis/data/*
+!analysis/data/parametersDesign.rds

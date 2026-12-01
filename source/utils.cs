@@ -189,8 +189,8 @@ namespace source.functions
             kRs = 0.17F;
             Ra = ExtraterrestrialRadiation;
 
-            // Hargreaves–Samani: Rs = kRs · sqrt((Tmax − Tmin)·Ra) — note (ΔT·Ra) sits inside the sqrt.
-            Rs = kRs * (float)Math.Sqrt((Tmax - Tmin) * Ra);
+            // Hargreaves–Samani: Rs = kRs · Ra · sqrt(Tmax − Tmin) (Allen et al., 1998, FAO-56 eq. 50).
+            Rs = kRs * Ra * (float)Math.Sqrt(Tmax - Tmin);
 
             // Round to two decimals to keep the CSV output compact.
             gsr = (float)Math.Round(Rs, 2);
@@ -711,17 +711,18 @@ namespace source.functions
 
         #region reproduction
         /// <summary>
-        /// Sigmoidal weather-cue response used by the RB+WC and RBxWC
-        /// MASTHING formulations to modulate flowering investment as a
-        /// function of a solstice-centred temperature index. The function
-        /// is monotonically increasing or decreasing depending on the
-        /// <paramref name="sign"/> argument, saturates at
-        /// <paramref name="budgetLevel"/> and is zero outside
+        /// Gompertz weather-cue response used by the RB+WC and RBxWC
+        /// MASTHING formulations (Eq. 2 of the paper). The driver is the
+        /// difference ΔT between the mean post-solstice maximum temperature
+        /// of the current and of the previous year. The response is
+        /// monotonically increasing or decreasing depending on the
+        /// <paramref name="sign"/> argument and saturates at
+        /// <paramref name="budgetLevel"/>; its midpoint is the centre of
         /// [temperatureCueMinimum, temperatureCueMaximum].
         /// </summary>
         /// <param name="input">Daily input record (unused, kept for signature symmetry).</param>
         /// <param name="parameters">Species parameter set (uses <c>parReproduction</c>).</param>
-        /// <param name="solsticeTemperature">Mean air temperature around the previous summer solstice (°C).</param>
+        /// <param name="solsticeTemperature">Driver of the cue: ΔT, the interannual difference in mean post-solstice maximum temperature (°C).</param>
         /// <param name="budgetLevel">Upper asymptote of the response (typically the current <c>budgetLevel</c>).</param>
         /// <param name="sign">+1 for decreasing response, −1 for increasing response.</param>
         /// <returns>Weather-cue modifier in [0, <paramref name="budgetLevel"/>].</returns>
@@ -735,20 +736,19 @@ namespace source.functions
             //half-width of the active range — shifts the sigmoid midpoint to (Tmin + Trange).
             float Trange = (tmaxFlowering - tminFlowering) * .5F;
 
-            //logistic: asymptote = budgetLevel, sign flips monotonicity, sensitivity controls slope.
-            float responseFunction = budgetLevel / (1 + (float)Math.Exp(sign * parameters.parReproduction.temperatureCueSensitivity *
-                (solsticeTemperature - (tminFlowering+Trange))));
+            //midpoint of the response.
+            float midpoint = tminFlowering + Trange;
 
-            //clip negative values to 0 (safety in case of numerical drift).
-            if(responseFunction < 0)
-            {
-                responseFunction = 0;
-            }
-            //cap the response at the budget-level asymptote.
-            if(responseFunction > budgetLevel)
-            {
-                responseFunction = budgetLevel;
-            }
+            //Gompertz response WC = A · exp{−exp[sign · k · (ΔT − midpoint)]}, with asymptote A = budgetLevel
+            //(A = 1 in RB+WC, A = BL_t in RBxWC). With sign = −1 the cue increases with ΔT; the curve is
+            //asymmetric, falling faster on the left (failure years) than it rises on the right (mast years).
+            float responseFunction = budgetLevel * (float)Math.Exp(
+                -Math.Exp(sign * parameters.parReproduction.temperatureCueSensitivity *
+                          (solsticeTemperature - midpoint)));
+
+            //clip to [0, asymptote] (safety in case of numerical drift).
+            if (responseFunction < 0) responseFunction = 0;
+            if (responseFunction > budgetLevel) responseFunction = budgetLevel;
 
             return responseFunction;
         }

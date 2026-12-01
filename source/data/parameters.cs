@@ -47,6 +47,14 @@ namespace source.data
         /// Bregaglio et al. (2026).
         /// </summary>
         public string modelVersion { get; set; }
+
+        /// <summary>
+        /// Carbon-balance corrections introduced in v2.0.0 (true = default in the paper):
+        /// no wood is formed when the daily carbon balance is negative, so the whole deficit
+        /// is debited from the resource budget, and B_max is updated every year from the
+        /// current tree size. Set to false to reproduce v1.0.0 behaviour of these two steps.
+        /// </summary>
+        public bool carbonFixes { get; set; }
         #endregion
     }
 
@@ -197,6 +205,12 @@ namespace source.data
 
         /// <summary>Specific leaf area used for leaf biomass allocation (m2 kg-1).</summary>
         public float specificLeafArea { get; set; }
+
+        /// <summary>Maximum fraction of daily net carbon allocated to wood in a year without reproduction (unitless).</summary>
+        public float woodAllocation { get; set; }
+
+        /// <summary>Conversion factor from carbon allocated to wood to ring width (mm per g C m-2).</summary>
+        public float ringWidthConversionFactor { get; set; }
     }
 
     /// <summary>Parameters of the MASTHING reproductive module.</summary>
@@ -219,14 +233,17 @@ namespace source.data
         /// <summary>Daily precipitation at which pollination efficiency is halved (mm).</summary>
         public float limitingPollinationPrecipitation { get; set; }
 
-        /// <summary>Minimum resource-budget level required to open a reproductive season ([0,1]).</summary>
+        /// <summary>Reproduction threshold REP_thr: fraction of B_max below which no reproductive investment occurs (B_min = REP_thr·B_max; [0,1]).</summary>
         public float reproductionThreshold { get; set; }
 
         /// <summary>Carbon cost to convert a unit of flower biomass into fruit biomass ([0,1]).</summary>
         public float flowersToFruitCost { get; set; }
 
-        /// <summary>Weight given to the current-year temperature cue relative to the previous year's cue in the interannual weather-cue response (unitless).</summary>
-        public float temperatureYearTweight { get; set; }
+        /// <summary>Weight w of the weather cue in the reproductive potential, RP = (1 − w)·BL + w·WC (CUE_w; unitless).</summary>
+        public float cueWeight { get; set; }
+
+        /// <summary>Threshold of normalised seed production used to define failure years in the evaluation (unitless).</summary>
+        public float failureThreshold { get; set; }
     }
     #endregion
 }

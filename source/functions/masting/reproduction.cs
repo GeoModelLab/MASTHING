@@ -56,7 +56,8 @@ namespace source.functions
                 if(outputT1.resources.resourceBudget<0){outputT1.resources.resourceBudget = 0;}
 
                 //estimate the budget level as the ratio between the resource budget and the maximum
-                float minimumBudget = outputT1.resources.minimumResourceBudgetReproduction;
+                //minimum budget for reproduction: B_min = reproductionThreshold × B_max.
+                float minimumBudget = parameters.parReproduction.reproductionThreshold * outputT1.resources.maximumResourceBudget;
                 float budgetLevel = (outputT1.resources.resourceBudget - minimumBudget) / (outputT1.resources.maximumResourceBudget - minimumBudget); ;
                
                 //limit the budget level to 1
@@ -89,23 +90,6 @@ namespace source.functions
                 //calculate the weighted average of the cues for the current year
                 float T1Cues = temperatureCues[input.date.Year].Average();
 
-                //declare a variable for the temperature cues function in the current year
-                float T1CuesFunction = 0;
-                //MODEL RB+WC = temperature cues not interacting with budget level
-                if (parameters.modelVersion == "RB+WC")
-                {
-                    T1CuesFunction = utils.temperatureCueFunction(input, parameters, T1Cues, 1F, -1F);
-                }
-                //MODEL RBxWC = temperature cues interacting with budget level
-                else if (parameters.modelVersion == "RBxWC")
-                {
-                    T1CuesFunction = utils.temperatureCueFunction(input, parameters, T1Cues, budgetLevel, -1F);
-                }
-                else //MODEL RB = only resource budget, no effect of temperature cues
-                {
-                    T1CuesFunction = 1;
-                }
-
                 //empty list for the cues of the previous year
                 List<float> T2temp = new List<float>();
                 //if there are cues for the previous year
@@ -119,25 +103,26 @@ namespace source.functions
                 }
                 //compute the weights of the cues after solstice until the end of july (172-212) T2
                 float T2Cues = T2temp.Average();
-                float T2CuesFunction = 0;
-                //MODEL RB+WC = temperature cues not interacting with budget level
+
+                //weather cue WC_t: the difference between the mean post-solstice maximum temperature of
+                //the current and of the previous year (ΔT), passed through the cue response function.
+                float deltaT = T1Cues - T2Cues;
+
+                float temperatureCue = 0;
+                //MODEL RB+WC = asymptote 1: cue in [0,1], independent of the resource budget.
                 if (parameters.modelVersion == "RB+WC")
                 {
-                    T2CuesFunction = (utils.temperatureCueFunction(input, parameters, T2Cues, 1F,1F));
+                    temperatureCue = utils.temperatureCueFunction(input, parameters, deltaT, 1F, -1F);
                 }
-                //MODEL RBxWC = temperature cues interacting with budget level
-                else if (parameters.modelVersion == "RBxWC") 
+                //MODEL RBxWC = asymptote BL_t: cue capped by the resource state.
+                else if (parameters.modelVersion == "RBxWC")
                 {
-                    T2CuesFunction = utils.temperatureCueFunction(input, parameters, T2Cues, budgetLevel, 1F);
+                    temperatureCue = utils.temperatureCueFunction(input, parameters, deltaT, budgetLevel, -1F);
                 }
-                else //MODEL RB = only resource budget, no effect of temperature cues
+                else //MODEL RB = no weather cue
                 {
-                    T2CuesFunction = 1;
+                    temperatureCue = 0;
                 }
-
-                 //estimate the temperature cue for the current year by weighting the cues of the current and previous year with a parameter under calibration (temperatureYearTweight)
-                 float temperatureCue = (T1CuesFunction*parameters.parReproduction.temperatureYearTweight) + 
-                    (T2CuesFunction*(1-parameters.parReproduction.temperatureYearTweight));
 
                 //truncate temperature cues if negative
                 if (temperatureCue < 0) temperatureCue = 0;
@@ -155,13 +140,20 @@ namespace source.functions
 
                 if (parameters.modelVersion == "RBxWC" || parameters.modelVersion == "RB+WC")
                 {
-                    reproductionPotential = (budgetLevel + outputT1.reproduction.floweringWeatherCues)*.5f;
+                    //reproductive potential RP = (1 − w)·BL_t + w·WC_t, with w = cueWeight.
+                    //RB+WC: WC_t in [0,1], independent of resources; RBxWC: WC_t in [0, BL_t].
+                    float w = parameters.parReproduction.cueWeight;
+                    reproductionPotential = (1f - w) * budgetLevel
+                                         + w * outputT1.reproduction.floweringWeatherCues;
                 }
                 else //MODEL RB = only resource budget, no effect of temperature cues
                 {
                     reproductionPotential = budgetLevel;
                 }
                 
+                //annual fraction of carbon allocated to wood, reduced by the reproductive potential.
+                outputT1.resources.woodCarbonAllocationAnnual = (1 - reproductionPotential)*parameters.parResources.woodAllocation;
+
                 //modulate flowering investment to the effect size
                 if (reproductionPotential>1) { reproductionPotential = 1;}
                 
@@ -192,6 +184,7 @@ namespace source.functions
                 outputT1.reproduction.floweringInvestment = output.reproduction.floweringInvestment;
                 outputT1.reproduction.reproductionInvestment = output.reproduction.reproductionInvestment;
                 outputT1.reproduction.ripeningInvestment = output.reproduction.ripeningInvestment;
+                outputT1.resources.woodCarbonAllocationAnnual = output.resources.woodCarbonAllocationAnnual;
             }
         }
         /// <summary>
@@ -302,6 +295,8 @@ namespace source.functions
             {
                 //today's cumulative potential ripening fraction (sigmoidal in greendownPercentage).
                 float ripeningToday = utils.ripeningDynamicsFunction(input, outputT1, parameters);
+                //share of today's carbon committed to ripening seeds (reduces wood growth in resources.cs).
+                outputT1.reproduction.ripeningAllocationCoefficient = ripeningToday;
 
                 //today's potential ripening increment (finite difference of the sigmoid).
                 float ripeningPotRateIncrease = (ripeningToday - output.reproduction.ripeningPotentialIncrease);
@@ -322,12 +317,13 @@ namespace source.functions
                 float ripeningActualRate = (outputT1.reproduction.ripeningActualState - output.reproduction.ripeningActualState);
                 float ripeningPotentialRate = (outputT1.reproduction.ripeningPotentialState - output.reproduction.ripeningActualState);
 
-                //resources that would have been spent on aborted seeds are returned to the budget (Bogdziewicz et al. 2018 veto).
+                //resources not spent because of drought during seed filling (diagnostic; they stay in the budget,
+                //since only the actual ripening rate is debited).
                 outputT1.resources.savedResources = (ripeningPotentialRate - ripeningActualRate);
 
 
-                //budget update: debit actual ripening, credit back the saved resources.
-                outputT1.resources.resourceBudget = outputT1.resources.resourceBudget - ripeningActualRate + outputT1.resources.savedResources;
+                //budget update: debit the actual ripening rate.
+                outputT1.resources.resourceBudget = outputT1.resources.resourceBudget - ripeningActualRate;
 
 
                 //safety: never let the budget go below zero.

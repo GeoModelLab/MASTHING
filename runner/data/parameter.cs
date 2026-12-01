@@ -43,5 +43,11 @@
         /// it fixed at <see cref="value"/> during optimization.
         /// </summary>
         public string calibration { get; set; }
+
+        /// <summary>
+        /// Sensitivity flag. A non-empty value (conventionally "x") includes the
+        /// parameter in the Morris sensitivity analysis.
+        /// </summary>
+        public string sensitivity { get; set; }
     }
 }

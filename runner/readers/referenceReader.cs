@@ -1,72 +1,79 @@
 ﻿using runner.data;
 using source.data;
 
-// ---------------------------------------------------------------------------
-// MASTHING — reference data reader.
-// Parses observational CSVs providing:
-//   * MODIS NDVI time series per site/pixel (used for phenology calibration),
-//   * tree-level seed production records (UK beech masting survey, 1980–2025)
-//     used for reproductive-module calibration and prospective validation.
-// ---------------------------------------------------------------------------
-
 namespace runner
 {
-    /// <summary>
-    /// Reads observational reference data (NDVI time series and seed-production
-    /// records) into the per-pixel data structures used by the runner.
-    /// </summary>
+    //this class reads the NDVI reference data 
     internal class referenceReader
     {
-        /// <summary>
-        /// Reads the MODIS NDVI reference CSV (one row per site-year-DOY) into
-        /// a dictionary of <see cref="Site"/> objects keyed by site identifier.
-        /// Expected column layout: site, year, doy, lat, long, ndvi.
-        /// </summary>
-        /// <param name="file">Path to the phenology reference CSV.</param>
-        /// <returns>Dictionary mapping site IDs to populated <see cref="Site"/> records.</returns>
-        public Dictionary<string, Site> readReferenceDataPheno(string file)
+        //this method reads the NDVI data from the .csv file
+        internal Dictionary<string, pixel> read(string file)
         {
-            //output dictionary keyed by site identifier.
-            var idPixel = new Dictionary<string, Site>();
+            //create the dictionary
+            Dictionary<string, pixel> idPixel = new Dictionary<string, pixel>();
 
-            //open the CSV and skip the header row.
+            //open the stream
+            StreamReader sr = new StreamReader(file);
+            //read the first line
+            sr.ReadLine();
+
+            //loop over lines
+            while (!sr.EndOfStream)
+            {
+                //read the line and split
+                string[] line = sr.ReadLine().Split(',', '"');
+                //assign the pixel
+                string pixel = line[3];
+
+                //if the dictionary does not contain the pixel, add it
+                if (!idPixel.ContainsKey(pixel))
+                {
+                    idPixel.Add(pixel, new pixel());
+                    idPixel[pixel].id = line[3];
+                    idPixel[pixel].ecoName = line[4];
+                    idPixel[pixel].cluster = int.Parse(line[13]);
+                    idPixel[pixel].latitude = float.Parse(line[33]);
+                }
+                int year = int.Parse(line[8]);
+                //
+                DateTime date = new DateTime(year, 1, 1).AddDays(int.Parse(line[9]));              
+            }
+
+            return idPixel;
+        }
+
+        public Dictionary<string, pixel> readReferenceData(string file)
+        {
+            Dictionary<string, pixel> idPixel = new Dictionary<string, pixel>();
+
             StreamReader sr = new StreamReader(file);
             sr.ReadLine();
 
-            //stream the CSV one row at a time.
             while (!sr.EndOfStream)
             {
 
-                //split on both commas and quotes to tolerate quoted values.
                 string[] line = sr.ReadLine().Split(',', '"');
-                //first column carries the site identifier.
-                string site = line[0];
+                string pixel = line[0];
 
-                //only full six-column rows are processed; malformed lines are silently skipped.
-                if (line.Length == 6)
+                if (line.Length == 7)
                 {
-                    //first time we see this site: instantiate its container and latch the coordinates.
-                    if (!idPixel.ContainsKey(site))
+                    if (!idPixel.ContainsKey(pixel))
                     {
 
-                        idPixel.Add(site, new Site());
-                        idPixel[site].latitude = float.Parse(line[3]);
-                        idPixel[site].longitude = float.Parse(line[4]);
+                        idPixel.Add(pixel, new pixel());
+                        idPixel[pixel].longitude = float.Parse(line[5]);
+                        idPixel[pixel].latitude = float.Parse(line[4]);
                     }
-                    //parse the calendar year from the CSV.
                     int year = int.Parse(line[1]);
 
 
-                    //skip rows where NDVI is missing.
-                    if (line[5] != "NA")
+                    if (line[6] != "NA")
                     {
-                        //reconstruct the calendar date from (year, DOY).
                         DateTime date = new DateTime(year, 1, 1).AddDays(int.Parse(line[2]));
-                        //guard against duplicate (site, date) rows.
-                        if (!idPixel[site].dateNDVInorm.ContainsKey(date))
+                        if (!idPixel[pixel].dateNDVInorm.ContainsKey(date))
                         {
                             //TODO: check for NDVI
-                            idPixel[site].dateNDVInorm.Add(date, float.Parse(line[5]));
+                            idPixel[pixel].dateNDVInorm.Add(date, float.Parse(line[6]));
                         }
                     }
 
@@ -79,63 +86,125 @@ namespace runner
             return idPixel;
         }
 
-        /// <summary>
-        /// Reads the tree-level seed production CSV (one row per site-tree-year)
-        /// into a dictionary of <see cref="Site"/> objects keyed by site
-        /// identifier. Expected column layout: site, year, treeId, lat, long,
-        /// seeds, dbh.
-        /// </summary>
-        /// <param name="file">Path to the seeds reference CSV.</param>
-        /// <returns>Dictionary mapping site IDs to populated <see cref="Site"/> records.</returns>
-        public Dictionary<string, Site> readReferenceDataSeeds(string file)
+        public Dictionary<string, pixel> readReferenceDataSeeds(string file)
         {
-            //output dictionary keyed by site identifier.
-            var idSite = new Dictionary<string, Site>();
+            Dictionary<string, pixel> idPixel = new Dictionary<string, pixel>();
 
-            //open the CSV and skip the header row.
             StreamReader sr = new StreamReader(file);
             sr.ReadLine();
 
-            //stream the CSV one row at a time.
             while (!sr.EndOfStream)
             {
-                //split on commas and quotes; [0]=site, [1]=year, [2]=treeId, [3]=lat, [4]=long, [5]=seeds, [6]=dbh.
                 string[] line = sr.ReadLine().Split(',', '"');
-                string site = line[0];
+                string pixel = line[0];
 
-                //first time we see this site: instantiate the Site and latch its coordinates.
-                if (!idSite.ContainsKey(site))
+                //if (idPixel.Keys.Count < 3)
+                //{
+                if (!idPixel.ContainsKey(pixel))
                 {
-                    idSite.Add(site, new Site());
-                    idSite[site].longitude = float.Parse(line[4]);
-                    idSite[site].latitude = float.Parse(line[3]);
+                    idPixel.Add(pixel, new pixel());
+                    idPixel[pixel].longitude = float.Parse(line[4]);
+                    idPixel[pixel].latitude = float.Parse(line[3]);
                 }
 
-                //first time we see this tree at this site: create a tree record indexed by treeId.
-                if (!idSite[site].id_YearSeeds.ContainsKey(line[2]))
+                if (!idPixel[pixel].id_YearSeeds.ContainsKey(line[2]))
                 {
-                    idSite[site].id_YearSeeds.Add(line[2], new tree());
+                    idPixel[pixel].id_YearSeeds.Add(line[2], new tree());
                 }
-                //keep the tree's id in sync with the dictionary key.
-                idSite[site].id_YearSeeds[line[2]].id = line[2];
-                //diameter at breast height: parse when available, otherwise fall back to a canonical 60 cm.
+                idPixel[pixel].id_YearSeeds[line[2]].id = line[2];
                 if (line[6] != "NA")
                 {
-                    idSite[site].id_YearSeeds[line[2]].diameter130 = float.Parse(line[6]);
+                    idPixel[pixel].id_YearSeeds[line[2]].diameter130 = float.Parse(line[6]);
                 }
                 else
                 {
-                    idSite[site].id_YearSeeds[line[2]].diameter130 = 60F;
+                    idPixel[pixel].id_YearSeeds[line[2]].diameter130 = 60F;
                 }
 
-                //store the year → seed-count mapping when the observation is not missing.
                 if (line[5] != "NA")
-                    idSite[site].id_YearSeeds[line[2]].YearSeeds.Add(int.Parse(line[1]), float.Parse(line[5]));
+                    idPixel[pixel].id_YearSeeds[line[2]].YearSeeds.Add(int.Parse(line[1]), float.Parse(line[5]));
+                //}
+
             }
             //close the file
             sr.Close();
 
-            return idSite;
+            return idPixel;
+        }
+
+        /// <summary>
+        /// Read reference data from BAI file containing seeds, DBH, and ring width.
+        /// Header: site, year, treeid, lat, long, seeds, dbh, ringWidth, dbh_recon, bai
+        /// col[0]=site  col[1]=year  col[2]=treeid  col[3]=lat  col[4]=long
+        /// col[5]=seeds col[6]=dbh   col[7]=ringWidth
+        /// - diameter130 is set from the first non-NA dbh encountered per tree.
+        /// - ringWidth is year-specific and stored in tree.YearRingWidth[year] (mm/year).
+        /// - seeds are stored in tree.YearSeeds[year].
+        /// </summary>
+        public Dictionary<string, pixel> readReferenceDataSeedsRing(string file, bool isValidation = false)
+        {
+            Dictionary<string, pixel> idPixel = new Dictionary<string, pixel>();
+
+            StreamReader sr = new StreamReader(file);
+            sr.ReadLine(); // skip header
+
+            while (!sr.EndOfStream)
+            {
+                string[] line = sr.ReadLine().Split(',', '"');
+                if (line.Length < 8) continue;
+                string pixelName = line[0];
+
+                if (!idPixel.ContainsKey(pixelName))
+                {
+                    idPixel.Add(pixelName, new pixel());
+                    idPixel[pixelName].longitude = float.Parse(line[4],
+                        System.Globalization.CultureInfo.InvariantCulture);
+                    idPixel[pixelName].latitude = float.Parse(line[3],
+                        System.Globalization.CultureInfo.InvariantCulture);
+                }
+
+                string treeId = line[2];
+                if (!idPixel[pixelName].id_YearSeeds.ContainsKey(treeId))
+                {
+                    idPixel[pixelName].id_YearSeeds.Add(treeId, new tree());
+                }
+                idPixel[pixelName].id_YearSeeds[treeId].id = treeId;
+
+                // DBH: use first non-NA value encountered per tree as the initial diameter
+                if (line[6] != "NA" && idPixel[pixelName].id_YearSeeds[treeId].diameter130 == 0f)
+                {
+                    idPixel[pixelName].id_YearSeeds[treeId].diameter130 = float.Parse(line[6],
+                        System.Globalization.CultureInfo.InvariantCulture)-0.3f*9f; //training period
+                }
+                else if (line[6] == "NA" && idPixel[pixelName].id_YearSeeds[treeId].diameter130 == 0f)
+                {
+                    // default DBH if missing
+                    idPixel[pixelName].id_YearSeeds[treeId].diameter130 = 60F;
+                }
+
+                // Reference for the DBH term of the objective function: column 9 (dbh_recon, DBH reconstructed
+                // from tree rings, cm), stored by year in YearRingWidth and compared with the simulated DBH
+                int rwYear = int.Parse(line[1]);
+                if (line[7] != "NA" &&
+                    !idPixel[pixelName].id_YearSeeds[treeId].YearRingWidth.ContainsKey(rwYear))
+                {
+                    idPixel[pixelName].id_YearSeeds[treeId].YearRingWidth.Add(rwYear,
+                        float.Parse(line[8], System.Globalization.CultureInfo.InvariantCulture));
+                }
+
+                // Seeds
+                if (line[5] != "NA" &&
+                    !idPixel[pixelName].id_YearSeeds[treeId].YearSeeds.ContainsKey(rwYear))
+                {
+                    if (rwYear < 2023 || isValidation)
+                    {
+                        idPixel[pixelName].id_YearSeeds[treeId].YearSeeds.Add(rwYear,
+                        float.Parse(line[5], System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+            sr.Close();
+            return idPixel;
         }
     }
 }

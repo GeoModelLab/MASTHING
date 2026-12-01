@@ -12,6 +12,9 @@ namespace UNIMI.optimizer
 {
   public class MultiStartSimplex
   {
+    // seed of the random starting points: 0 = random (v1.0.0 behaviour); any other value gives
+    // reproducible starting points (set by the runner when "fixedSeed" is true).
+    public int Seed = 0;
     private double _Ftol = 1E-07;
     private int _Itmax = 100;
     private int _IterationDone;
@@ -91,7 +94,10 @@ namespace UNIMI.optimizer
       out double[,] results)
     {
       Thread.Sleep(1);
-      double num = RndUnif.RndUniform(-new Random().Next());
+      int idum = this.Seed != 0
+        ? -(1 + System.Math.Abs(this.Seed % 1000000))
+        : -(1 + new Random().Next(1000000));
+      double num = RndUnif.RndUniform(idum);
       int length = (nparam + 1) * this._NofSimplexes;
       double[,] vertexarray = new double[length, nparam];
       for (int index1 = 0; index1 < length; ++index1)

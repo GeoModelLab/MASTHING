@@ -6,7 +6,7 @@ namespace runner.data
 {
     /// <summary>
     /// Reference site / MODIS pixel container used by the MASTHING runner.
-    /// A <c>Site</c> groups the geographic location with the observational
+    /// A <c>pixel</c> (site) groups the geographic location with the observational
     /// reference data needed to calibrate or evaluate the model at that
     /// location:
     ///   * a MODIS NDVI time series (daily, normalised) for phenology
@@ -14,7 +14,7 @@ namespace runner.data
     ///   * per-tree annual seed-production records (UK beech masting survey,
     ///     1980–2025) used for reproductive-module calibration and validation.
     /// </summary>
-    public class Site
+    public class pixel
     {
         /// <summary>Site identifier as it appears in the reference CSV files.</summary>
         public string id { get; set; }
@@ -24,6 +24,12 @@ namespace runner.data
 
         /// <summary>Site longitude (decimal degrees, WGS84).</summary>
         public float longitude { get; set; }
+
+        /// <summary>Ecoregion name (from the georeferencing file; descriptive only).</summary>
+        public string ecoName { get; set; }
+
+        /// <summary>Cluster index (descriptive only).</summary>
+        public int cluster { get; set; }
 
         /// <summary>
         /// Normalised MODIS NDVI time series indexed by calendar date.

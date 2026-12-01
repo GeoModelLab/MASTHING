@@ -51,8 +51,8 @@ keywords:
   - resource budget
   - weather cues
 license: MIT
-version: "1.0.0"
-date-released: "2026-04-20"
+version: "2.0.0"
+date-released: "2026-12-01"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.19660460"

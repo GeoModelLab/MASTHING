@@ -32,7 +32,7 @@ namespace source.functions
         /// <param name="inputTree">Tree object with DBH (cm) and identifier.</param>
         /// <param name="parameters">Model parameters (uses species-specific SLA).</param>
         /// <param name="output">Previous-day model state (unused for initialization, kept for API consistency).</param>
-        /// <param name="outputT1">Current-day model state (unused for initialization, kept for API consistency).</param>
+        /// <param name="outputT1">Current-day model state (provides the simulated DBH, <c>resources.dbhState</c>).</param>
         /// <returns>Tree object with allometric variables populated.</returns>
         public tree allometryInitialization(tree inputTree, parameters parameters, output output, output outputT1)
         {
@@ -40,8 +40,9 @@ namespace source.functions
             tree tree = new tree();
             //carry over the unique tree identifier from the caller.
             tree.id = inputTree.id;
-            //DBH (diameter at 130 cm) is the single measurable driver of every derived allometric variable.
-            tree.diameter130 = inputTree.diameter130;
+            //DBH (diameter at 130 cm) is the single driver of every derived allometric variable; it is the
+            //simulated DBH, which grows with the ring-width increment (initialised from the measured DBH).
+            tree.diameter130 = outputT1.resources.dbhState;
             //diameter at the base of the crown (cm) — exponential + offset regression on DBH.
             tree.diameterBaseCrown = (float)Math.Exp(tree.diameter130*0.0504F)+1.1544F; //cm
             //crown projection area (m²) — power law CPA = 0.4064 · DBH^1.283.

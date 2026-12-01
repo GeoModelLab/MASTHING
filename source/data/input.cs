@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 // ---------------------------------------------------------------------------
 // MASTHING — data namespace
@@ -98,6 +98,11 @@ namespace source.data
         /// against the UK beech masting survey (1980–2025).
         /// </summary>
         public Dictionary<int, float> YearSeeds = new Dictionary<int, float>();
+
+        /// <summary>
+        /// Reference ring width (mm) keyed by year, used to calibrate the wood-growth parameters.
+        /// </summary>
+        public Dictionary<int, float> YearRingWidth = new Dictionary<int, float>();
     }
 
     /// <summary>

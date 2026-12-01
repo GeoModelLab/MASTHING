@@ -31,7 +31,9 @@ namespace UNIMI.optimizer
       if (idum < 0 | RndUnif.Iffx == 0)
       {
         RndUnif.Iffx = 1;
-        RndUnif.Ix1 = (num9 - idum) % num1;
+        // computed in 64-bit arithmetic to avoid integer overflow (v2.0.0)
+        RndUnif.Ix1 = (int)(((long)num9 - (long)idum) % num1);
+        if (RndUnif.Ix1 < 0) RndUnif.Ix1 += num1;
         RndUnif.Ix1 = (num6 * RndUnif.Ix1 + num9) % num1;
         RndUnif.Ix2 = RndUnif.Ix1 % num2;
         RndUnif.Ix1 = (num6 * RndUnif.Ix1 + num9) % num1;

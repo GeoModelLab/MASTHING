@@ -1,0 +1,29 @@
+{
+  "settings": {
+    "calibration": "true",
+    "species": "beech",
+    "georeferencingFile": "files//referenceData//UK_beech_pixels.csv",
+    "weatherDirectory": "files//weatherData",
+    "startPixel": "0",
+    "numberPixels": "666",
+    "numberSimplexes": "1",
+    "numberIterations": "1",
+    "numberReplicates": "1",
+    "calibrationFraction": "1",
+    "runRoot": "sample_sa",
+    "pixelsRun": [
+      "SampleSite"
+    ],
+    "modelVersion": "RBxWC",
+    "cvScheme": "none",
+    "calibrationVariable": "pheno+seeds",
+    "calibrationType": "sensitivity",
+    "parametersFile": "files//parametersData//parameters_sensitivity.csv",
+    "objective": "v2",
+    "cvFirstYear": "1980",
+    "cvLastYear": "2022",
+    "cvNumberFolds": "10",
+    "carbonFixes": "true",
+    "fixedSeed": "true"
+  }
+}

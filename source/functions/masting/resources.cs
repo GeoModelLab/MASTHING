@@ -16,6 +16,7 @@ using System.Threading.Tasks;
 //   * Heat / cold / water stress multipliers
 //   * Maintenance respiration of wood and foliage (Q10 formulation;
 //     Lin et al., 2012)
+//   * Wood growth: daily ring-width increment and dynamic DBH
 //   * Resource budget update and normalization to the dimensionless
 //     budget level (BL_t) used by the reproduction module.
 // ---------------------------------------------------------------------------
@@ -56,7 +57,7 @@ namespace source.functions
             //water-stress modifier (rolling-window ET0/P index — see utils.waterStressFunction).
             outputT1.resources.waterStressRate = utils.waterStressFunction(input, outputT1, parameters);
             //accumulate the water-stress deficit across the growing season.
-            outputT1.resources.waterStressState += (1 - outputT1.resources.waterStressRate);
+            outputT1.resources.waterStressState = output.resources.waterStressState + (1 - outputT1.resources.waterStressRate);
 
             //phenoCode 3..5 = growth, greendown, decline (canopy is active → GPP runs).
             if (outputT1.phenoCode >= 3 && outputT1.phenoCode <= 5)
@@ -98,10 +99,36 @@ namespace source.functions
                     parameters.parResources.lightUseEfficiency *
                     outputT1.weather.radData.gsr * 0.5F * treeInterceptionFraction * temperatureFunction * photoLimitingFactor; //g MJ m-2 d-1 (0.5 for PAR)
 
+                //fraction of the daily carbon that can go to wood: zero during decline (phenoCode 5),
+                //otherwise reduced by the share already committed to ripening seeds.
+                float woodCarbonCoefficient = 0;
+                if (outputT1.phenoCode != 5)
+                {
+                    woodCarbonCoefficient = (1 - output.reproduction.ripeningAllocationCoefficient);
+                }
+                else
+                {
+                    woodCarbonCoefficient = 0;
+                }
+                //daily ring-width increment (mm): annual wood allocation fraction × net carbon × water stress ×
+                //carbon-to-ring-width conversion factor; no wood is formed when the daily balance is negative.
+                outputT1.resources.ringWidthRate =
+                    (output.resources.woodCarbonAllocationAnnual * outputT1.resources.resourcesRate) *
+                    outputT1.resources.waterStressRate *
+                    parameters.parResources.ringWidthConversionFactor * woodCarbonCoefficient;
+                if (outputT1.resources.ringWidthRate < 0) outputT1.resources.ringWidthRate = 0;
+                //cumulative ring width of the current year.
+                outputT1.resources.ringWidthState = output.resources.ringWidthState + outputT1.resources.ringWidthRate;
+
                 //cumulative net resources for the season.
                 outputT1.resources.resourcesState = output.resources.resourcesState +  outputT1.resources.resourcesRate;
-                //update the running resource budget (carbon pool available to reproduction).
-                outputT1.resources.resourceBudget = output.resources.resourceBudget +  outputT1.resources.resourcesRate;
+                //update the running resource budget (carbon pool available to reproduction), net of the
+                //share allocated to wood. With carbonFixes = true (v2.0.0 default), when the daily balance is
+                //negative no wood is formed, so the whole deficit is debited from the budget.
+                float woodShare = output.resources.woodCarbonAllocationAnnual * woodCarbonCoefficient;
+                if (parameters.carbonFixes && outputT1.resources.resourcesRate < 0) woodShare = 0;
+                outputT1.resources.resourceBudget = output.resources.resourceBudget + outputT1.resources.resourcesRate *
+                    (1 - woodShare);
 
 
                 //prevent the budget from going negative (treated as a hard floor).
@@ -139,6 +166,15 @@ namespace source.functions
             if (budgetLevel >= 1) budgetLevel = 1;
             if (budgetLevel < 0) budgetLevel = 0;
             outputT1.resources.budgetLevel = budgetLevel;
+
+            //dynamic DBH (cm): the ring-width increment (mm) is added on both sides of the stem.
+            outputT1.resources.dbhState = output.resources.dbhState + 2 * outputT1.resources.ringWidthRate / 10;
+
+            //final floor on the budget (also covers the dormant branch).
+            if (outputT1.resources.resourceBudget < 0)
+            {
+                outputT1.resources.resourceBudget = 0;
+            }
 
         }
 
@@ -220,23 +256,22 @@ namespace source.functions
             //Q10 temperature scalar referenced to 25 °C.
             float temperatureEffect = (float)Math.Pow(parameters.parResources.Q10, (tave  - 25) / 10);
 
-            //wood respiration: relative rate × Q10 × (stem + branch biomass) × 0.5 (C fraction) × 1000 · 0.1 → g m-2 d-1 / CPA.
-            output1.resources.respirationWoodRate = parameters.parResources.relativeRespirationWood * temperatureEffect * (input.tree.branchesBiomass + input.tree.stemBiomass) * .5F *
-                1000F * 0.1F / input.tree.crownProjectionArea; //to scale to g m-2 d-1;
-                                                    //carbon content of wood is 50%
+            //wood maintenance respiration [g C m-2 d-1]:
+            //relativeRespirationWood × Q10 × (stem + branch biomass, kg DW) × 0.50 (g C g DW-1) × 1000 (g kg-1) × 0.1 / CPA (m2).
+            float woodBiomass = input.tree.branchesBiomass + input.tree.stemBiomass;
+            output1.resources.respirationWoodRate =
+                parameters.parResources.relativeRespirationWood * temperatureEffect *
+                woodBiomass * 0.50F * 1000F * 0.1F / input.tree.crownProjectionArea;
 
-            //leaf respiration: active only when the canopy is on (LAI > 0).
+            //leaf maintenance respiration [g C m-2 d-1], active only when the canopy is on (LAI > 0):
+            //relativeRespirationLeaves × Q10 × foliage biomass (kg DW) × 0.45 (g C g DW-1) × 1000 (g kg-1) × LAI/LAImax / CPA (m2).
+            output1.resources.respirationLeavesRate = 0;
             if (output.LAI > 0)
             {
-                //relative rate × Q10 × foliage biomass × (LAI fraction) × 1000 / CPA → g m-2 d-1.
-                output1.resources.respirationLeavesRate = parameters.parResources.relativeRespirationLeaves *
-                    temperatureEffect * input.tree.foliageBiomass * (output.LAI/input.tree.LAImax) * 1000 /
-                    input.tree.crownProjectionArea; //to scale to g m-2 d-1
-            }
-            else
-            {
-                //no canopy → no foliar respiration cost.
-                output1.resources.respirationLeavesRate = 0;
+                output1.resources.respirationLeavesRate =
+                    parameters.parResources.relativeRespirationLeaves * temperatureEffect *
+                    input.tree.foliageBiomass * 0.45F * 1000F *
+                    (output.LAI / input.tree.LAImax) / input.tree.crownProjectionArea;
             }
 
             //accumulate wood and leaf respiration state variables (cumulative losses).
@@ -244,8 +279,7 @@ namespace source.functions
             output1.resources.respirationLeaves = output.resources.respirationLeaves + output1.resources.respirationLeavesRate;
             //total tree-level respiration = wood + leaves (rate and running state).
             output1.resources.respirationTreeRate = output1.resources.respirationWoodRate + output1.resources.respirationLeavesRate;
-            output1.resources.respirationTree = output.resources.respirationTree + (output1.resources.respirationWoodRate +
-                output1.resources.respirationLeavesRate);
+            output1.resources.respirationTree = output.resources.respirationTree + output1.resources.respirationTreeRate;
         }
 
 

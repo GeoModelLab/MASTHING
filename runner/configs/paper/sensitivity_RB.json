@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "calibration": "true",
+    "calibrationVariable": "pheno+seeds",
+    "species": "beech",
+    "georeferencingFile": "files//referenceData//UK_beech_pixels.csv",
+    "weatherDirectory": "files//weatherData",
+    "startPixel": "0",
+    "numberPixels": "666",
+    "numberSimplexes": "1",
+    "numberIterations": "1",
+    "numberReplicates": "1",
+    "calibrationFraction": "1",
+    "runRoot": "sa_v3",
+    "pixelsRun": [
+      "Benwell",
+      "Buckholt",
+      "FishHill",
+      "HimleyHall",
+      "Killerton",
+      "Nettlebed",
+      "Painswick",
+      "Patcham",
+      "Ripon",
+      "Spennymoor",
+      "Woodbury"
+    ],
+    "modelVersion": "RB",
+    "cvScheme": "none",
+    "calibrationType": "sensitivity",
+    "parametersFile": "files//parametersData//parameters_sensitivity.csv",
+    "objective": "v2",
+    "cvFirstYear": "1980",
+    "cvLastYear": "2022",
+    "cvNumberFolds": "5",
+    "carbonFixes": "true",
+    "fixedSeed": "true"
+  }
+}

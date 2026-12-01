@@ -295,6 +295,15 @@ namespace source.data
 
         /// <summary>Resources conserved when a weather-driven veto suppresses flowering (g C m-2).</summary>
         public float savedResources { get; set; }
+
+        /// <summary>Fraction of daily net carbon allocated to wood in the current year, (1 − RP)·woodAllocation.</summary>
+        public float woodCarbonAllocationAnnual { get; set; }
+        /// <summary>Daily ring-width increment (mm d-1).</summary>
+        public float ringWidthRate { get; set; }
+        /// <summary>Cumulative ring width of the current year (mm).</summary>
+        public float ringWidthState { get; set; }
+        /// <summary>Simulated diameter at breast height (cm), updated daily from the ring-width increment.</summary>
+        public float dbhState { get; set; }
         #endregion
 
         #region maintenance respiration
@@ -346,6 +355,8 @@ namespace source.data
         public float ripeningPotentialIncrease { get; set; }
         /// <summary>Actual ripening state (g C), after veto by phenology-driven ripening dynamics.</summary>
         public float ripeningActualState { get; set; }
+        /// <summary>Share of daily carbon committed to ripening seeds (reduces wood growth).</summary>
+        public float ripeningAllocationCoefficient { get; set; }
     }
 
     #endregion
